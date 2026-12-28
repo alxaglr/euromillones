@@ -13,7 +13,7 @@ Mientras está abierta se actualiza sola: cada hora, y cada 5 minutos las noches
 | `datos.py` | Descarga y contrasta los sorteos, premios y países |
 | `analisis.py` | Combinatoria, patrones, popularidad y examen de los métodos (de aquí salen los 10 elegidos) |
 | `servidor.py` | Sirve la web y programa las actualizaciones |
-| `web/` | La interfaz: `app.js` (vistas y generador), `analitica.js` (próximo sorteo, premios, periodos), `metodologia.js` (cómo funciona cada método), `proceso.js` (cómo funciona el sorteo y las reglas de 2027) |
+| `web/` | La interfaz: `app.js` (vistas y generador), `analitica.js` (próximo sorteo, premios, periodos), `metodologia.js` (cómo funciona cada método) |
 | `datos/` | Los datos guardados (se pueden regenerar) |
 
 Fuentes: FDJ (números, acertantes, premios y bote anunciado), daowa89/lottery-archive (contraste), lottery.merseyworld.com y lottery.co.uk (país de cada bote).

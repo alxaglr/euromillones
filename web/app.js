@@ -242,7 +242,7 @@ sorteos(){const fil=()=>{const a=$('#sa').value,q=nums($('#sn').value),k=$('#sp'
  $('#scsv').onclick=()=>bajarCSV('euromillones-patrones.csv',[['fecha','n1','n2','n3','n4','n5','e1','e2',...ORD.map(conNum),'acertantes_bote','premio_bote','paises','acertantes_5_1','premio_5_1'],...fil().map(d=>{const r=PAT.get(d);return [d.f,...d.n,...d.e,...ORD.map(k=>r.si.includes(k)?'sí':(r.ca==null&&(GRUPO[k]||['parejas','mixto','repite'].includes(k))?'':'no')),d.p['5+2']?.[0]??'',d.p['5+2']?.[2]??'',Object.keys(F[d.f]?.paises||{}).join(', '),d.p['5+1']?.[0]??'',d.p['5+1']?.[2]??'']})])}
 };
 function combos(a,f){const n=a.length;for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)for(let k=j+1;k<n;k++)for(let l=k+1;l<n;l++)for(let m=l+1;m<n;m++)f([a[i],a[j],a[k],a[l],a[m]])}
-const TABS=[['resumen','Último sorteo'],['apuesta','Generador'],['metodos','Métodos'],['premios','Premios'],['extremos','Los 4 extremos'],['analitica','Analítica'],['paises','Países'],['proceso','Cómo funciona'],['sorteos','Sorteos']];
+const TABS=[['resumen','Último sorteo'],['apuesta','Generador'],['metodos','Métodos'],['premios','Premios'],['extremos','Los 4 extremos'],['analitica','Analítica'],['paises','Países'],['sorteos','Sorteos']];
 function ir(){if(location.hash=='#patrones'){location.replace('#resumen');return}if(location.hash=='#tuyo'){location.replace('#extremos');return}const k=V[location.hash.slice(1)]?location.hash.slice(1):'resumen';$('#nav').innerHTML=TABS.map(t=>`<button ${t[0]==k?'aria-current="page"':''} data-k="${t[0]}">${t[1]}</button>`).join('');$('#main').onclick=null;GRAF.clear();TAB.clear();$('#main').innerHTML=V[k]();L[k]?.();cuenta();scrollTo(0,0)}
 $('#nav').onclick=e=>{const k=e.target.dataset.k;if(k)location.hash=k};
 addEventListener('hashchange',ir);
