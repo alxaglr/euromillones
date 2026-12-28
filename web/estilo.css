@@ -116,7 +116,7 @@ button.m{display:flex;flex-direction:column;justify-content:flex-start;align-ite
 /* número de método */
 .nu{display:inline-grid;place-items:center;flex:none;min-width:1.65rem;height:1.65rem;padding:0 .4rem;margin-right:.5rem;border-radius:99px;background:var(--oro);color:#1b1500;font-size:0.875rem;font-weight:800}
 button.ch{cursor:pointer}button.ch:hover{border-color:var(--oro)}.ch b{font-weight:800;margin-right:.15rem}
-@supports(grid-template-rows:subgrid){.diez .c{display:grid;grid-row:span 6;grid-template-rows:subgrid;row-gap:0;align-content:start}}
+@supports(grid-template-rows:subgrid){.diez .c{display:grid;grid-row:span 7;grid-template-rows:subgrid;row-gap:0;align-content:start}}
 @media(min-width:1180px){#pp{grid-template-columns:repeat(7,minmax(0,1fr))}}
 .bo2{margin:0;gap:.5rem}.diez .b{align-self:auto}.bo2 .b{padding:.4rem .75rem;font-size:0.875rem}
 /* ficha del método */
@@ -176,3 +176,8 @@ th.n+th:not(.n),td.n+td:not(.n){padding-left:2.25rem}
 .cm.c45{grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr));margin-top:.8rem}
 @media(max-width:1600px){nav button{padding-inline:.55rem}nav{gap:.1rem}}
 .cm .x>span:first-child{white-space:nowrap}
+
+/* puntuación del método */
+.nota10{margin:1.1rem 0 0;padding:.8rem .9rem;border-radius:.75rem;background:color-mix(in srgb,var(--s1) 10%,transparent)}.nota10 span{font-size:.8125rem;color:var(--t2);display:block}.n1{display:flex;align-items:baseline;gap:.5rem}.n1 b{font-size:2rem;line-height:1.2;font-weight:750;font-variant-numeric:tabular-nums}.n1 small{font-size:.8125rem;color:var(--t2)}
+.n2{position:relative;height:.6rem;margin:.35rem 0 .55rem;border-radius:.3rem;background:var(--rej)}.n2 i{display:block;height:100%;border-radius:.3rem;background:var(--s1)}.mio .n2 i{background:var(--s2)}.n2 em{position:absolute;top:-.2rem;bottom:-.2rem;width:2px;margin-left:-1px;background:var(--t1,currentColor)}
+.nota10 dl{display:grid;grid-template-columns:1fr auto;gap:.2rem .75rem;margin:0;font-size:.8125rem}.nota10 dt{color:var(--t2)}.nota10 dd{margin:0;text-align:right;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
