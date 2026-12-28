@@ -10,7 +10,7 @@ TOTAL, PARES_E = comb(50, 5), comb(12, 2)
 ERA12 = "2016-09-27"      # 12 estrellas y 2,50 € por apuesta
 # Precio en España. Al 28-12-2026 solo Francia ha confirmado los 3 € para 2027: cuando se confirme aquí, añadir (CAMBIO, 3.0)
 PRECIOS = [(ERA12, 2.5)]
-VERSION = 5
+VERSION = 6
 
 
 def precio(f):
@@ -119,31 +119,16 @@ COMBOS.update({k: comb(12, 5) for k in ("calientes", "retrasados", "frios", "bay
 for _k, _v in EXTREMOS.items():
     if _k != "tuyo":
         FILTROS[_k] = (lambda q: lambda c: all(x in q for x in c))(frozenset(_v))
+# Solo métodos en los que, si salen, aciertas los 5 números con 1 opción entre 20.000 o mejor
+MAX_COMBOS = 20000
 METODOS = [
     ("tuyo", "Tu método: impares altos", "Cinco impares entre 27 y 49"),
-    ("calientes", "Números calientes", "Cinco de los 12 números más salidos en los últimos 100 sorteos, y estrellas calientes"),
     ("retrasados", "Números retrasados", "Cinco de los 12 números que más tiempo llevan sin salir, y estrellas retrasadas"),
-    ("equilibrio", "Equilibrio par/impar y bajo/alto", "2 o 3 impares y 2 o 3 números por encima del 25"),
-    ("suma", "Suma central", "La suma de los cinco números está entre 95 y 160"),
-    ("decenas", "Uno por decena", "Un número de cada tramo: 1-10, 11-20, 21-30, 31-40 y 41-50"),
-    ("delta", "Sistema delta", "Primer número y saltos entre números de 15 como máximo"),
     ("parejas", "Parejas frecuentes", "Dos de las 30 parejas más repetidas en los últimos 200 sorteos, más un número al azar"),
-    ("fechas", "Fechas y cumpleaños", "Solo números del 1 al 31"),
     ("fija", "Combinación fija", "La misma combinación en todos los sorteos"),
     ("azar", "Aleatorio", "Números y estrellas al azar en cada sorteo"),
-    ("contra", "Contra la mayoría", "Una de las 10 % de combinaciones menos jugadas, con estrellas poco jugadas"),
     ("altos", "Todos por encima del 31", "Cinco números entre 32 y 50: evita todas las fechas"),
-    ("sumalta", "Suma alta", "Los cinco números suman más de 160"),
     ("frios", "Números fríos", "Cinco de los 12 menos salidos en los últimos 100 sorteos"),
-    ("mixto", "Mixto caliente y retrasado", "Dos calientes, dos retrasados y uno al azar"),
-    ("bayes", "Bayesiano", "Cinco de los 12 con mayor frecuencia estimada en toda la historia"),
-    ("markov", "Cadena de Markov", "Cinco de los 12 que más han salido justo después de los números del último sorteo"),
-    ("repite", "Repetir uno del anterior", "Un número del último sorteo y cuatro que no salieron"),
-    ("seguidos", "Con números seguidos", "Al menos una pareja consecutiva, como 18 y 19"),
-    ("sinseguidos", "Sin números seguidos", "Ninguna pareja consecutiva"),
-    ("termina", "Misma terminación", "Exactamente dos números acaban en la misma cifra, como 14 y 34"),
-    ("primos", "Números primos", "Cinco números primos"),
-    ("fibo", "Fibonacci", "Cinco números de la serie 1, 2, 3, 5, 8, 13, 21 y 34"),
     ("impbajos", "Impares bajos", "Cinco impares entre 1 y 25"),
     ("paraltos", "Pares altos", "Cinco pares entre 26 y 50"),
     ("parbajos", "Pares bajos", "Cinco pares entre 2 y 24"),
@@ -315,32 +300,26 @@ def indice(n, w):
     return v
 
 
-def cumplidos(L, ctx, w, umbral):
+def cumplidos(L, ctx):
     """Qué métodos cumplió cada sorteo, con la información anterior a él."""
-    sal = []
+    sal, ids = [], {m[0] for m in METODOS}
     for d, c in zip(L, ctx):
         n = d["n"]
         s = set(n)
-        r = [k for k, f in FILTROS.items() if f(n)]
-        if indice(n, w) <= umbral:
-            r.append("contra")
+        r = [k for k, f in FILTROS.items() if k in ids and f(n)]
         ca = re_ = None
         if c:
             ca, re_ = len(s.intersection(c["calientes"])), len(s.intersection(c["retrasados"]))
-            r += [k for k in GRUPOS if s.issubset(c[k])]
+            r += [k for k in GRUPOS if k in ids and s.issubset(c[k])]
             f = [z for z in c["parejas"] if z[0] in s and z[1] in s]
             if any(not set(a) & set(b) for a, b in combinations(f, 2)):
                 r.append("parejas")
-            if ca >= 2 and re_ >= 2 and len(s & (set(c["calientes"]) | set(c["retrasados"]))) >= 4:
-                r.append("mixto")
-            if len(s.intersection(c["ult"])) == 1:
-                r.append("repite")
         sal.append([r, ca, re_])
     return sal
 
 
 def combos_variables(ctx):
-    """Parejas y mixto cambian con cada sorteo: media de combinaciones que los cumplen, en momentos repartidos."""
+    """Las parejas cambian con cada sorteo: media de combinaciones que las cumplen, en momentos repartidos."""
     c = [x for x in ctx if x]
     par = []
     for x in c[::len(c) // 60]:
@@ -350,16 +329,34 @@ def combos_variables(ctx):
             if len(q) == 4:
                 s.update(q | {y} for y in range(1, 51) if y not in q)
         par.append(len(s))
-    mix = []
-    for x in c[::len(c) // 60]:
-        h, r = set(x["calientes"]), set(x["retrasados"])
-        # tipos de número: solo caliente, solo retrasado, ambos, ninguno
-        t = (len(h - r), len(r - h), len(h & r))
-        t += (50 - sum(t),)
-        mix.append(sum(comb(t[0], i) * comb(t[1], j) * comb(t[2], k) * comb(t[3], 5 - i - j - k)
-                       for i in range(6) for j in range(6 - i) for k in range(6 - i - j)
-                       if i + k > 1 and j + k > 1 and i + j + k > 3))
-    return {"parejas": round(sum(par) / len(par)), "mixto": round(sum(mix) / len(mix))}
+    return {"parejas": round(sum(par) / len(par))}
+
+
+def dentro(k, listas, parejas):
+    """Aciertos (0 a 5) que tendrías con el método k en los sorteos en los que sale ese método."""
+    if k != "parejas":
+        v = 50 if k in ("azar", "fija") else 12 if k in GRUPOS else len(listas[k])
+        return [comb(5, i) * comb(v - 5, 5 - i) / comb(v, 5) for i in range(6)]
+    s = set()
+    for a, b in combinations(parejas, 2):
+        q = set(a + b)
+        if len(q) == 4:
+            s.update(tuple(sorted(q | {y})) for y in range(1, 51) if y not in q)
+    # en cuántas combinaciones está cada subconjunto: equivale a comparar todas con todas
+    e = [sum(x * x for x in Counter(u for c in s for u in combinations(c, j)).values()) / len(s) ** 2 for j in range(6)]
+    return [sum((-1) ** (j - i) * comb(j, i) * e[j] for j in range(i, 6)) for i in range(6)]
+
+
+def seguimiento(L, ctx):
+    """Cuántos números de cada método trajo cada sorteo: veces que faltó uno solo, la última y el sorteo más reciente."""
+    fijas, sal = {"altos": range(32, 51), **EXTREMOS}, {}
+    for k in [m[0] for m in METODOS]:
+        if k not in fijas and k not in GRUPOS:
+            continue
+        v = [(d["f"], len(set(d["n"]).intersection(fijas.get(k) or c[k]))) for d, c in zip(L, ctx) if k in fijas or c]
+        q = [x for x, n in v if n == 4]
+        sal[k] = {"n4": len(q), "u4": q[-1] if q else None, "ult": v[-1][1]}
+    return sal
 
 
 def simular(L, pop, ctx, valor, jugadores=150, semilla=2026):
@@ -368,23 +365,11 @@ def simular(L, pop, ctx, valor, jugadores=150, semilla=2026):
     pe = {tuple(map(int, k.split("-"))): v[0] for k, v in pop["estrellas"].items()}
     D = [(d, ctx[i]) for i, d in enumerate(L) if d["f"] >= ERA12 and d["p"]]
     todos = range(1, 51)
-    base = [tuple(sorted(R.sample(todos, 5))) for _ in range(60000)]
-    orden = sorted(base, key=lambda c: indice(c, w))
-    umbral = indice(orden[len(orden) // 10], w)
-    reserva = {"contra": orden[:len(orden) // 10]}
-    listas = {"altos": range(32, 51), "primos": sorted(PRIMOS), "fibo": sorted(FIBO), **EXTREMOS}
-    for k, f in FILTROS.items():
-        if k in listas:
-            reserva[k] = list(combinations(listas[k], 5))
-            continue
-        q = [c for c in base if f(c)]
-        while len(q) < 5000:
-            c = tuple(sorted(R.sample(todos, 5)))
-            if f(c):
-                q.append(c)
-        reserva[k] = q
+    reserva = {}
+    listas = {"altos": range(32, 51), **EXTREMOS}
+    for k in listas:
+        reserva[k] = list(combinations(listas[k], 5))
     E = list(combinations(range(1, 13), 2))
-    raras = sorted(E, key=lambda e: pe.get(e, 1))[:len(E) // 10]
     gasto = sum(precio(d["f"]) for d, _ in D)
     conj = [(set(d["n"]), set(d["e"]), {(int(c[0]), int(c[2])): (c, v[2]) for c, v in d["p"].items()}) for d, _ in D]
     sal = {}
@@ -401,8 +386,6 @@ def simular(L, pop, ctx, valor, jugadores=150, semilla=2026):
                 e = None
                 if fijo:
                     n = R.choice(fijo)
-                    if k == "contra":
-                        e = R.choice(raras)
                 elif k in GRUPOS:
                     n = R.sample(c[k], 5)
                     if k in ("calientes", "retrasados"):
@@ -414,12 +397,6 @@ def simular(L, pop, ctx, valor, jugadores=150, semilla=2026):
                         if len(n) == 4:
                             break
                     n = list(n) + [R.choice([x for x in todos if x not in n])]
-                elif k == "mixto":
-                    n = R.sample(c["calientes"], 2)
-                    n += R.sample([x for x in c["retrasados"] if x not in n], 2)
-                    n.append(R.choice([x for x in todos if x not in n]))
-                elif k == "repite":
-                    n = [R.choice(c["ult"])] + R.sample([x for x in todos if x not in c["ult"]], 4)
                 elif k == "fija":
                     n, e = fija
                 else:
@@ -447,7 +424,8 @@ def simular(L, pop, ctx, valor, jugadores=150, semilla=2026):
                   "p5": rets[int(jugadores * .05)], "p95": rets[int(jugadores * .95)], "mejor": mejor, "popularidad": popu / tot,
                   "ve": sum(ve) / tot, "partes": [x / tot for x in ve], "apuestas": N,
                   "cats": dict(cats), "euros": {c: round(v, 2) for c, v in euros.items()}}
-    return {"sorteos": len(D), "jugadores": jugadores, "desde": D[0][0]["f"], "metodos": sal, "umbral": umbral}
+    return {"sorteos": len(D), "jugadores": jugadores, "desde": D[0][0]["f"], "metodos": sal,
+            "dentro": {k: dentro(k, listas, ctx[-1]["parejas"]) for k, _, _ in METODOS}}
 
 
 # ---------- patrones ----------
@@ -574,12 +552,11 @@ def analizar(log=print):
     ctx = contextos(L)
     sim = simular(L, pop, ctx, valor)
     log("simulación %.1fs" % (time.time() - t0))
-    cum = cumplidos(L, ctx, pop["num"], sim["umbral"])
+    cum = cumplidos(L, ctx)
     pat = patrones(L, co)
-    # Los 9 más eficaces para una sola apuesta: mayor valor medio al céntimo; en empate, el más conocido. El primero lo elige el usuario.
-    elegibles = [k for k, _, _ in METODOS if k not in EXTREMOS and k not in ("azar", "fija")]
-    top = ["tuyo"] + sorted(elegibles, key=lambda k: -round(sim["metodos"][k]["ve"], 2))[:9]
-    DINAM = GRUPOS + ("parejas", "mixto", "repite")
+    # Los elegidos por el usuario: los 4 extremos y los que salen poco pero dan opciones si salen
+    top = ["tuyo", "paraltos", "impbajos", "parbajos", "altos", "retrasados", "parejas", "frios"]
+    DINAM = GRUPOS + ("parejas",)
     mets, var = [], combos_variables(ctx)
     for a, nom, reg in METODOS:
         n = comb(len(EXTREMOS[a]), 5) if a in EXTREMOS else COMBOS.get(a) or var.get(a) or co["metodos"].get(a)
@@ -587,8 +564,9 @@ def analizar(log=print):
         mets.append({"id": a, "nombre": nom, "regla": reg, "extremo": a in EXTREMOS, "combos": n,
                      "veces": None if a in ("azar", "fija") else len(h), "ultima": h[-1] if h else None,
                      "esperado": n * (len(L) - (100 if a in DINAM else 0)) / TOTAL if n and a not in ("azar", "fija") else None})
+    assert all(m["combos"] <= MAX_COMBOS for m in mets if m["id"] != "azar")
     r = {"n": len(L), "hasta": L[-1]["f"], "version": VERSION, "metodos": mets, "top": top, "bote_ref": bote,
-         "cumple": cum, "ahora": {k: v for k, v in ctx[-1].items()},
+         "cumple": cum, "seguimiento": seguimiento(L, ctx), "ahora": {k: v for k, v in ctx[-1].items()},
          "popularidad": pop, "simulacion": sim, "patrones": pat,
          "cats": [{"c": c, "p": p_cat(c), "premio": prem[c], "ve": ev[c]} for c in cats],
          "reglas": {"cambio": CAMBIO, "nuevas": nuevas, "precio": precio(sig.isoformat()), "precio_confirmado": not nuevas or PRECIOS[-1][0] >= CAMBIO,
