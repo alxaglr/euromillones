@@ -17,6 +17,7 @@ FDJ_ANTIGUOS, FDJ_ACTUAL = ["a8", "a9", "b6", "c6", "d6"], "e6"
 GITHUB = "https://raw.githubusercontent.com/daowa89/lottery-archive/main/eu/euromillions/results.csv"
 FDJ_WEB = "https://www.fdj.fr/jeux-de-tirage/euromillions-my-million"
 MERSEY = "https://lottery.merseyworld.com/Euro/"
+EN_GITHUB = bool(os.environ.get("GITHUB_ACTIONS"))   # MerseyWorld no admite consultas desde allí: no se le piden
 # Categorías en el orden actual (5+2 ... 2+0)
 CATS = ["5+2", "5+1", "5+0", "4+2", "4+1", "3+2", "4+0", "2+2", "3+1", "3+0", "1+2", "2+1", "2+0"]
 PAISES = {"UK": "Reino Unido", "British": "Reino Unido", "French": "Francia", "Spanish": "España",
@@ -125,6 +126,8 @@ def texto(b):
 
 def ficha(i, fecha):
     """Ficha del sorteo nº i: países del bote, acertantes y ventas."""
+    if EN_GITHUB:
+        raise RuntimeError("fuente no disponible desde GitHub")
     crudo = bajar(MERSEY + "archive/Lott%03d.html" % i)
     t = re.sub(r"\s+", " ", texto(crudo))
     m = re.search(r"drawn at [\d.]+pm \w+ on \w+ (\d+)\w\w (\w+) (\d{4})", t)
@@ -266,7 +269,7 @@ def actualizar(log=print):
     if fallos:
         avisos.append("%d fichas de país sin descargar" % fallos)
     try:
-        tp = totales_pais()
+        tp = [] if EN_GITHUB else totales_pais()
         if len(tp) == 9:
             guardar("paises.json", tp)
     except Exception as e:
