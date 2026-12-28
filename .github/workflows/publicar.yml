@@ -1,0 +1,60 @@
+name: Actualizar y publicar
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:            # horas en UTC
+    - cron: "7,22,37,52 19-23 * * 2,5"
+    - cron: "7 0-3 * * 3,6"
+    - cron: "17 6,12,17 * * *"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    env:
+      TZ: Europe/Madrid
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: datos
+          path: datos
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Buscar sorteos nuevos
+        run: python3 -c "import servidor; print(servidor.refrescar())"
+      - name: Guardar los datos si hay cambios
+        working-directory: datos
+        run: |
+          git add -A
+          # la hora de comprobación cambia siempre: por sí sola no merece un commit
+          if ! git diff --cached --quiet -- . ':!meta.json'; then
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Datos hasta $(date +%F)"
+            git push -q
+          fi
+      - name: Preparar la web
+        run: |
+          mkdir -p sitio/datos
+          cp web/* sitio/
+          cp datos/{sorteos,fichas,paises,meta,analisis}.json sitio/datos/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: sitio
+      - id: pages
+        uses: actions/deploy-pages@v4
