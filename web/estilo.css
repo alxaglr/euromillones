@@ -125,14 +125,6 @@ button.ch{cursor:pointer}button.ch:hover{border-color:var(--oro)}.ch b{font-weig
 .dl{padding:clamp(1.25rem,4vw,2.25rem);position:relative}.dl h2{font-size:1.1875rem;padding-right:3rem;display:flex;align-items:center}.dl h2 .nu{font-size:0.9375rem;height:2.1rem;min-width:2.1rem}.dl section{border-top:1px solid var(--rej);padding:1.1rem 0}.dl section p{margin:.35rem 0 0}.dl ol{margin:.4rem 0 0;padding-left:1.3rem}.dl li{margin:.3rem 0}.dl .gru .bolas{flex-wrap:wrap;margin:.8rem 0 0}.dl .tw{margin:.6rem 0}.dl td:first-child{white-space:normal}
 .cer{position:sticky;top:1rem;float:right;padding:.35rem .7rem;z-index:1}
 #dlg{overflow:hidden}.dl{max-height:min(88vh,64rem);overflow-y:auto}
-/* patrones: preguntas y respuestas */
-.vere{display:flex;gap:1.25rem 2rem;align-items:center;flex-wrap:wrap;border:2px solid var(--oro);margin-top:1rem}.vere>div:last-child{flex:1;min-width:15rem}.vere p{margin:.25rem 0 0;max-width:75ch}.gr1{font-size:2rem;font-weight:850;line-height:1;color:var(--orot)}
-.lee p{color:var(--t2);font-size:0.875rem;margin:.25rem 0 .75rem}.tg{font-size:1.0625rem;margin:1.5rem 0 .75rem}
-.pre{display:grid;gap:1.125rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));margin-bottom:1.125rem}.pre .c{margin:0;display:flex;flex-direction:column}.pre .sub{margin:.35rem 0 .75rem;flex:1}.pre .c>p:last-child{margin:.85rem 0 0;font-size:0.875rem;min-height:4.2em}
-.pq{display:flex;justify-content:space-between;gap:.75rem;align-items:flex-start}.pq h4{margin:0;font-size:0.9375rem;line-height:1.3;font-weight:700}.ver{flex:none;border-radius:99px;padding:.2rem .75rem;background:var(--sup2);font-weight:800}.ver.si{background:var(--oro);color:#1b1500}
-.db{display:grid;grid-template-columns:auto 1fr auto;gap:.4rem .7rem;align-items:center;font-size:0.8125rem}.db span{color:var(--t2)}.db i{height:1rem;width:var(--w);background:var(--c);border-radius:0 .25rem .25rem 0}.db b{text-align:right;font-variant-numeric:tabular-nums}
-@media(min-width:1800px){main>.lee{display:grid;grid-template-columns:1fr 1fr}main>.tg{margin:1rem 0 -.4rem}}
-@media(min-width:1800px){main>.lee>.c{grid-column:auto}}
 .pct{font-style:normal;font-weight:650;font-size:.78em;color:var(--orot);white-space:nowrap}
 #pp .pct{display:block;line-height:1.3}
 /* rentabilidad: datos dentro de cada barra */
