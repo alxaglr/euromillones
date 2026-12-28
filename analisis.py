@@ -3,11 +3,18 @@ import math, random, re, time
 from collections import Counter, deque
 from itertools import combinations
 from math import comb
-from datos import CATS, guardar, leer
+from datetime import date, timedelta
+from datos import CAMBIO, CATS, CATS27, CICLO, CICLO27, FONDO, FONDO27, REPARTO, REPARTO27, guardar, leer
 
 TOTAL, PARES_E = comb(50, 5), comb(12, 2)
-ERA12 = "2016-09-27"      # reglas actuales: 12 estrellas y 2,50 € por apuesta
-PRECIO = 2.5
+ERA12 = "2016-09-27"      # 12 estrellas y 2,50 € por apuesta
+# Precio en España. Al 28-12-2026 solo Francia ha confirmado los 3 € para 2027: cuando se confirme aquí, añadir (CAMBIO, 3.0)
+PRECIOS = [(ERA12, 2.5)]
+VERSION = 5
+
+
+def precio(f):
+    return [p for d, p in PRECIOS if d <= f][-1]
 ALTOS_IMPARES = list(range(27, 50, 2))
 EXTREMOS = {"tuyo": ALTOS_IMPARES, "impbajos": list(range(1, 26, 2)), "paraltos": list(range(26, 51, 2)), "parbajos": list(range(2, 25, 2))}
 
@@ -212,17 +219,21 @@ def ajustar(X, lam=2.0):
 def popularidad(L):
     D = [d for d in L if d["f"] >= ERA12 and d["p"] and not d.get("sin_europa")]
     # Apuestas estimadas: los fondos de las categorías bajas son un % fijo de la recaudación.
-    grupos = {}
+    grupos, bajas = {}, ("4+1", "3+2", "2+2", "3+1", "3+0", "1+2", "2+1", "2+0")
     for d in D:
         g = d["f"] >= "2020-02-01"
-        d["_v"] = sum(d["p"][c][0] * d["p"][c][2] for c in ("4+1", "3+2", "2+2", "3+1", "3+0", "1+2", "2+1", "2+0"))
+        d["_v"] = sum(d["p"][c][0] * d["p"][c][2] for c in bajas)
         d["_w"] = {k: sum(d["p"]["%d+%d" % (k, s)][0] for s in (0, 1, 2)) for k in (2, 3, 4, 5)}
+        if d["f"] >= CAMBIO:   # con las reglas de 2027 esas categorías reciben otra parte del fondo
+            d["_v"] *= FONDO * sum(REPARTO[c] for c in bajas) / FONDO27 / sum(REPARTO27[c] for c in bajas)
         grupos.setdefault(g, []).append(d)
     pk = {k: comb(5, k) * comb(45, 5 - k) / TOTAL for k in (2, 3, 4, 5)}
     for g in grupos.values():
         c = sum(d["_w"][3] for d in g) / pk[3] / sum(d["_v"] for d in g)
         for d in g:
             d["_N"] = c * d["_v"]
+    # los sorteos con premios multiplicados (desde 2027) falsean la estimación de apuestas
+    D = [d for d in D if d["f"] < CAMBIO or d["_w"][3] / (d["_N"] * pk[3]) > .55]
     X = [(d["n"], math.log(d["_w"][3] / (d["_N"] * pk[3]))) for d in D]
     w = ajustar(X)
     # validación fuera de muestra: se ajusta con el 60 % antiguo y se predice el resto
@@ -246,9 +257,9 @@ def popularidad(L):
     est = {k: [v[0] / v[1], v[2]] for k, v in est.items()}
     apuestas = sum(d["_N"] for d in D[-104:]) / len(D[-104:])
     vol = [[d["f"], round(d["_N"])] for d in D]
-    for d in D:
+    for d in L:
         for x in ("_v", "_w", "_N"):
-            d.pop(x)
+            d.pop(x, None)
     return {"num": [math.exp(v) for v in w], "estrellas": est, "validacion": val, "apuestas_media": apuestas, "ventas": vol, "sorteos": len(D)}
 
 
@@ -374,6 +385,7 @@ def simular(L, pop, ctx, valor, jugadores=150, semilla=2026):
         reserva[k] = q
     E = list(combinations(range(1, 13), 2))
     raras = sorted(E, key=lambda e: pe.get(e, 1))[:len(E) // 10]
+    gasto = sum(precio(d["f"]) for d, _ in D)
     conj = [(set(d["n"]), set(d["e"]), {(int(c[0]), int(c[2])): (c, v[2]) for c, v in d["p"].items()}) for d, _ in D]
     sal = {}
     for k, _, _ in METODOS:
@@ -428,7 +440,7 @@ def simular(L, pop, ctx, valor, jugadores=150, semilla=2026):
                     popu += ix
                     ve = [a + b for a, b in zip(ve, valor(ix, pe.get(e, 1)))]
                     tot += 1
-            rets.append(cobro / (PRECIO * len(D)))
+            rets.append(cobro / gasto)
         rets.sort()
         N = jugadores * len(D)
         sal[k] = {"aciertos": ac / N, "premiadas": ganadas / N, "mediana": rets[jugadores // 2],
@@ -532,12 +544,24 @@ def analizar(log=print):
     log("combinatoria %.1fs" % (time.time() - t0))
     pop = popularidad(L)
     log("popularidad %.1fs" % (time.time() - t0))
-    u = [d for d in L if d["p"] and d["f"] >= "2020-02-01" and not d.get("sin_europa")][-104:]
-    prem = {c: (lambda g: sum(g) / len(g) if g else 0)([d["p"][c][2] for d in u if d["p"][c][0]]) for c in CATS}
-    ev = {c: p_cat(c) * prem[c] for c in CATS}
+    sig = date.fromisoformat(L[-1]["f"]) + timedelta(1)
+    while sig.weekday() not in (1, 4):
+        sig += timedelta(1)
+    nuevas = sig.isoformat() >= CAMBIO
+    cats = CATS27 if nuevas else CATS
+    u = [d for d in L if d["p"] and d["f"] >= (CAMBIO if nuevas else "2020-02-01") and not d.get("sin_europa")][-104:]
+
+    def premio(c):
+        """Lo que cobró de media cada acertante; recién cambiadas las reglas, lo que corresponde por el reparto."""
+        g = [d["p"][c] for d in u]
+        if (nuevas and len(u) < 40) or not sum(x[0] for x in g):
+            return (REPARTO27 if nuevas else REPARTO).get(c, 0) / 100 * (FONDO27 if nuevas else FONDO) / p_cat(c)
+        return sum(x[0] * x[2] for x in g) / sum(x[0] for x in g)
+    prem = {c: premio(c) for c in cats}
+    ev = {c: p_cat(c) * prem[c] for c in cats}
     b = [d["p"]["5+2"] for d in L if d["f"] >= ERA12 and d["p"] and d["p"]["5+2"][0]]
     bote = sum(x[0] * x[2] for x in b) / sum(x[0] for x in b)
-    fijo, pb = sum(ev[c] for c in CATS[3:]), p_cat("5+2")
+    fijo, pb = sum(ev[c] for c in cats[3:]), p_cat("5+2")
 
     def neto(v):
         return v - max(0, v - 40000) * .2
@@ -563,10 +587,13 @@ def analizar(log=print):
         mets.append({"id": a, "nombre": nom, "regla": reg, "extremo": a in EXTREMOS, "combos": n,
                      "veces": None if a in ("azar", "fija") else len(h), "ultima": h[-1] if h else None,
                      "esperado": n * (len(L) - (100 if a in DINAM else 0)) / TOTAL if n and a not in ("azar", "fija") else None})
-    r = {"n": len(L), "hasta": L[-1]["f"], "version": 4, "metodos": mets, "top": top, "bote_ref": bote,
+    r = {"n": len(L), "hasta": L[-1]["f"], "version": VERSION, "metodos": mets, "top": top, "bote_ref": bote,
          "cumple": cum, "ahora": {k: v for k, v in ctx[-1].items()},
          "popularidad": pop, "simulacion": sim, "patrones": pat,
-         "cats": [{"c": c, "p": p_cat(c), "premio": prem[c], "ve": ev[c]} for c in CATS]}
+         "cats": [{"c": c, "p": p_cat(c), "premio": prem[c], "ve": ev[c]} for c in cats],
+         "reglas": {"cambio": CAMBIO, "nuevas": nuevas, "precio": precio(sig.isoformat()), "precio_confirmado": not nuevas or PRECIOS[-1][0] >= CAMBIO,
+                    "hoy": {"fondo": FONDO, "ciclo": CICLO, "tope": 250e6, "cats": [{"c": c, "p": p_cat(c), "parte": REPARTO.get(c)} for c in CATS]},
+                    "2027": {"fondo": FONDO27, "ciclo": CICLO27, "tope": 260e6, "cats": [{"c": c, "p": p_cat(c), "parte": REPARTO27.get(c)} for c in CATS27]}}}
     guardar("analisis.json", r)
     log("total %.1fs" % (time.time() - t0))
     return r

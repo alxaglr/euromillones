@@ -14,12 +14,21 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 DATOS = os.path.join(AQUI, "datos")
 FDJ = "https://www.sto.api.fdj.fr/anonymous/service-draw-info/v3/documentations/1a2b3c4d-9876-4562-b3fc-2c963f66af"
 FDJ_ANTIGUOS, FDJ_ACTUAL = ["a8", "a9", "b6", "c6", "d6"], "e6"
+FDJ_LISTA = "https://www.fdj.fr/jeux-de-tirage/euromillions-my-million/historique"
+CAMBIO = "2027-03-02"     # primer sorteo con las reglas nuevas
 GITHUB = "https://raw.githubusercontent.com/daowa89/lottery-archive/main/eu/euromillions/results.csv"
 FDJ_WEB = "https://www.fdj.fr/jeux-de-tirage/euromillions-my-million"
 MERSEY = "https://lottery.merseyworld.com/Euro/"
 EN_GITHUB = bool(os.environ.get("GITHUB_ACTIONS"))   # MerseyWorld no admite consultas desde allí: no se le piden
 # Categorías en el orden actual (5+2 ... 2+0)
 CATS = ["5+2", "5+1", "5+0", "4+2", "4+1", "3+2", "4+0", "2+2", "3+1", "3+0", "1+2", "2+1", "2+0"]
+CATS27 = CATS[:11] + ["0+2"] + CATS[11:]
+# Parte del fondo de premios de cada categoría (%), sin el bote ni la reserva, y euros de cada apuesta que van al fondo
+REPARTO = dict(zip(CATS[1:], [2.61, .61, .19, .35, .37, .26, 1.30, 1.45, 2.70, 3.27, 10.30, 16.59]))
+REPARTO27 = dict(zip(CATS27[1:], [2.29, .53, .17, .31, .33, .23, 1.15, 1.28, 2.37, 2.88, 4.20, 8.36, 14.60]))
+FONDO, FONDO27 = 1.10, 1.25
+# [desde qué sorteo sin acertante, % al bote, % a la reserva]
+CICLO, CICLO27 = [[1, 50, 10], [6, 42, 18]], [[1, 55.5, 5.8], [9, 31, 30.3], [16, 25.5, 35.8]]
 PAISES = {"UK": "Reino Unido", "British": "Reino Unido", "French": "Francia", "Spanish": "España",
           "Portuguese": "Portugal", "Belgian": "Bélgica", "Swiss": "Suiza", "Austrian": "Austria",
           "Irish": "Irlanda", "Luxembourgian": "Luxemburgo", "Luxembourg": "Luxemburgo"}
@@ -74,7 +83,24 @@ def orden_cats(f):
         return ["5+2", "5+1", "5+0", "4+2", "4+1", "4+0", "3+2", "2+2", "3+1", "3+0", "1+2", "2+1"]
     if f < "2016-09-27":
         return ["5+2", "5+1", "5+0", "4+2", "4+1", "4+0", "3+2", "2+2", "3+1", "3+0", "1+2", "2+1", "2+0"]
-    return CATS
+    return CATS if f < CAMBIO else CATS27
+
+
+def comprobar_orden(d):
+    """Con las reglas de 2027 hay 14 rangos: si los acertantes no cuadran con su probabilidad, el orden no es el previsto."""
+    a = {c: d["p"][c][0] for c in ("0+2", "2+1", "2+0")}
+    n = [a["0+2"] * 114.5, a["2+1"] * 49.3, a["2+0"] * 21.9]
+    if max(n) > 2.5 * max(1, min(n)):
+        raise ValueError("los rangos del %s no cuadran con las reglas de 2027" % d["f"])
+
+
+def archivos_fdj():
+    """FDJ abre un archivo nuevo con cada cambio de reglas: tras el de 2027 se miran los que anuncia su página."""
+    if date.today().isoformat() < "2027-02-27":
+        return [FDJ_ACTUAL]
+    t = bajar(FDJ_LISTA, 60).decode("utf8", "replace")
+    ids = set(re.findall(re.escape(FDJ) + r"(\w\w)\b", t)) - set(FDJ_ANTIGUOS)
+    return sorted(ids | {FDJ_ACTUAL})
 
 
 def leer_fdj(contenido):
@@ -95,9 +121,12 @@ def leer_fdj(contenido):
                     int(_num(r["nombre_de_gagnant_au_rang%d%s_en_france" % (i, suf)])),
                     _num(r["rapport_du_rang%d%s" % (i, suf)])]
         d = {"f": f, "n": sorted(int(r["boule_%d" % i]) for i in range(1, 6)),
-             "e": sorted(int(r["etoile_%d" % i]) for i in (1, 2)), "p": p, "src": "FDJ"}
+             "e": sorted(int(r["etoile_%d" % i]) for i in (1, 2)), "p": p, "src": "FDJ",
+             "o": [int(r["boule_%d" % i]) for i in range(1, 6)], "oe": [int(r["etoile_%d" % i]) for i in (1, 2)]}   # orden de salida
         if sum(v[0] for v in p.values()) == 0:   # FDJ no publicó el dato europeo
             d["sin_europa"] = True
+        elif f >= CAMBIO:
+            comprobar_orden(d)
         validar(d)
         sal.append(d)
     return sal
@@ -196,8 +225,9 @@ def actualizar(log=print):
     avisos = []
     ant = {d["f"]: d for d in leer("sorteos.json", [])}
     n0 = len(ant)
-    ids = [FDJ_ACTUAL] if len([1 for d in ant.values() if d["f"] < "2020-02-01" and d["src"] == "FDJ"]) > 1200 else FDJ_ANTIGUOS + [FDJ_ACTUAL]
+    completo = len([1 for d in ant.values() if d["f"] < "2020-02-01" and d["src"] == "FDJ" and "o" in d]) > 1200
     try:
+        ids = ([] if completo else FDJ_ANTIGUOS) + archivos_fdj()
         with ThreadPoolExecutor(3) as ex:
             for lote in ex.map(lambda i: leer_fdj(bajar(FDJ + i, 60)), ids):
                 for d in lote:

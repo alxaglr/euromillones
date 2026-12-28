@@ -19,7 +19,7 @@ def refrescar():
         nuevos, meta = datos.actualizar()
         ultimo = datos.leer("sorteos.json")[-1]
         a = datos.leer("analisis.json")
-        if nuevos or ultimo != antes or not a or a.get("version") != 4 or a["hasta"] != ultimo["f"]:
+        if nuevos or ultimo != antes or not a or a.get("version") != analisis.VERSION or a["hasta"] != ultimo["f"]:
             analisis.analizar()
         return {"nuevos": nuevos, "meta": meta}
 
