@@ -184,4 +184,5 @@ th.n+th:not(.n),td.n+td:not(.n){padding-left:2.25rem}
 .dosp{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;padding-bottom:.6rem;margin-bottom:.6rem;border-bottom:1px solid var(--rej)}.dosp b{display:block;font-size:1.3rem;line-height:1.35;font-weight:750;white-space:nowrap;font-variant-numeric:tabular-nums}.n1 b{font-size:1.3rem}
 .tg{font-size:1.15rem;margin:1.4rem 0 .8rem}
 @media(min-width:1100px){.diez{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media(min-width:900px){#pp{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(min-width:1700px){#pp{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@media(min-width:1100px){.diez.d3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:900px) and (max-width:1179px){#pp{grid-template-columns:repeat(12,minmax(0,1fr))}#pp .m{grid-column:span 3}#pp .m:nth-child(n+5){grid-column:span 4}}

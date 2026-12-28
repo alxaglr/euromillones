@@ -10,7 +10,7 @@ TOTAL, PARES_E = comb(50, 5), comb(12, 2)
 ERA12 = "2016-09-27"      # 12 estrellas y 2,50 € por apuesta
 # Precio en España. Al 28-12-2026 solo Francia ha confirmado los 3 € para 2027: cuando se confirme aquí, añadir (CAMBIO, 3.0)
 PRECIOS = [(ERA12, 2.5)]
-VERSION = 6
+VERSION = 8
 
 
 def precio(f):
@@ -124,8 +124,6 @@ MAX_COMBOS = 20000
 METODOS = [
     ("tuyo", "Tu método: impares altos", "Cinco impares entre 27 y 49"),
     ("retrasados", "Números retrasados", "Cinco de los 12 números que más tiempo llevan sin salir, y estrellas retrasadas"),
-    ("parejas", "Parejas frecuentes", "Dos de las 30 parejas más repetidas en los últimos 200 sorteos, más un número al azar"),
-    ("fija", "Combinación fija", "La misma combinación en todos los sorteos"),
     ("azar", "Aleatorio", "Números y estrellas al azar en cada sorteo"),
     ("altos", "Todos por encima del 31", "Cinco números entre 32 y 50: evita todas las fechas"),
     ("frios", "Números fríos", "Cinco de los 12 menos salidos en los últimos 100 sorteos"),
@@ -311,40 +309,14 @@ def cumplidos(L, ctx):
         if c:
             ca, re_ = len(s.intersection(c["calientes"])), len(s.intersection(c["retrasados"]))
             r += [k for k in GRUPOS if k in ids and s.issubset(c[k])]
-            f = [z for z in c["parejas"] if z[0] in s and z[1] in s]
-            if any(not set(a) & set(b) for a, b in combinations(f, 2)):
-                r.append("parejas")
         sal.append([r, ca, re_])
     return sal
 
 
-def combos_variables(ctx):
-    """Las parejas cambian con cada sorteo: media de combinaciones que las cumplen, en momentos repartidos."""
-    c = [x for x in ctx if x]
-    par = []
-    for x in c[::len(c) // 60]:
-        s = set()
-        for a, b in combinations(x["parejas"], 2):
-            q = frozenset(a + b)
-            if len(q) == 4:
-                s.update(q | {y} for y in range(1, 51) if y not in q)
-        par.append(len(s))
-    return {"parejas": round(sum(par) / len(par))}
-
-
-def dentro(k, listas, parejas):
+def dentro(k, listas):
     """Aciertos (0 a 5) que tendrías con el método k en los sorteos en los que sale ese método."""
-    if k != "parejas":
-        v = 50 if k in ("azar", "fija") else 12 if k in GRUPOS else len(listas[k])
-        return [comb(5, i) * comb(v - 5, 5 - i) / comb(v, 5) for i in range(6)]
-    s = set()
-    for a, b in combinations(parejas, 2):
-        q = set(a + b)
-        if len(q) == 4:
-            s.update(tuple(sorted(q | {y})) for y in range(1, 51) if y not in q)
-    # en cuántas combinaciones está cada subconjunto: equivale a comparar todas con todas
-    e = [sum(x * x for x in Counter(u for c in s for u in combinations(c, j)).values()) / len(s) ** 2 for j in range(6)]
-    return [sum((-1) ** (j - i) * comb(j, i) * e[j] for j in range(i, 6)) for i in range(6)]
+    v = 50 if k == "azar" else 12 if k in GRUPOS else len(listas[k])
+    return [comb(5, i) * comb(v - 5, 5 - i) / comb(v, 5) for i in range(6)]
 
 
 def seguimiento(L, ctx):
@@ -379,7 +351,6 @@ def simular(L, pop, ctx, valor, jugadores=150, semilla=2026):
         mejor = 0
         fijo = reserva.get(k)
         for _j in range(jugadores):
-            fija = (R.sample(todos, 5), R.choice(E))
             cobro = 0.0
             for t in range(len(D)):
                 c = D[t][1]
@@ -390,15 +361,6 @@ def simular(L, pop, ctx, valor, jugadores=150, semilla=2026):
                     n = R.sample(c[k], 5)
                     if k in ("calientes", "retrasados"):
                         e = tuple(sorted(R.sample(c["ecal" if k == "calientes" else "eret"], 2)))
-                elif k == "parejas":
-                    while True:
-                        a, b = R.sample(c["parejas"], 2)
-                        n = set(a + b)
-                        if len(n) == 4:
-                            break
-                    n = list(n) + [R.choice([x for x in todos if x not in n])]
-                elif k == "fija":
-                    n, e = fija
                 else:
                     n = R.sample(todos, 5)
                 e = e or R.choice(E)
@@ -425,7 +387,7 @@ def simular(L, pop, ctx, valor, jugadores=150, semilla=2026):
                   "ve": sum(ve) / tot, "partes": [x / tot for x in ve], "apuestas": N,
                   "cats": dict(cats), "euros": {c: round(v, 2) for c, v in euros.items()}}
     return {"sorteos": len(D), "jugadores": jugadores, "desde": D[0][0]["f"], "metodos": sal,
-            "dentro": {k: dentro(k, listas, ctx[-1]["parejas"]) for k, _, _ in METODOS}}
+            "dentro": {k: dentro(k, listas) for k, _, _ in METODOS}}
 
 
 # ---------- patrones ----------
@@ -555,15 +517,15 @@ def analizar(log=print):
     cum = cumplidos(L, ctx)
     pat = patrones(L, co)
     # Los elegidos por el usuario: los 4 extremos y los que salen poco pero dan opciones si salen
-    top = ["tuyo", "paraltos", "impbajos", "parbajos", "altos", "retrasados", "parejas", "frios"]
-    DINAM = GRUPOS + ("parejas",)
-    mets, var = [], combos_variables(ctx)
+    top = ["tuyo", "paraltos", "impbajos", "parbajos", "altos", "retrasados", "frios"]
+    DINAM = GRUPOS
+    mets = []
     for a, nom, reg in METODOS:
-        n = comb(len(EXTREMOS[a]), 5) if a in EXTREMOS else COMBOS.get(a) or var.get(a) or co["metodos"].get(a)
+        n = comb(len(EXTREMOS[a]), 5) if a in EXTREMOS else COMBOS.get(a) or co["metodos"].get(a)
         h = [d["f"] for d, x in zip(L, cum) if a in x[0]]
         mets.append({"id": a, "nombre": nom, "regla": reg, "extremo": a in EXTREMOS, "combos": n,
-                     "veces": None if a in ("azar", "fija") else len(h), "ultima": h[-1] if h else None,
-                     "esperado": n * (len(L) - (100 if a in DINAM else 0)) / TOTAL if n and a not in ("azar", "fija") else None})
+                     "veces": None if a == "azar" else len(h), "ultima": h[-1] if h else None,
+                     "esperado": n * (len(L) - (100 if a in DINAM else 0)) / TOTAL if n and a != "azar" else None})
     assert all(m["combos"] <= MAX_COMBOS for m in mets if m["id"] != "azar")
     r = {"n": len(L), "hasta": L[-1]["f"], "version": VERSION, "metodos": mets, "top": top, "bote_ref": bote,
          "cumple": cum, "seguimiento": seguimiento(L, ctx), "ahora": {k: v for k, v in ctx[-1].items()},
